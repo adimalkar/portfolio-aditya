@@ -1,6 +1,6 @@
 "use client";
 // @flow strict
-import { isValidEmail } from "@/utils/check-email";
+import { validateContactInput } from "@/utils/contact-validation";
 import emailjs from '@emailjs/browser';
 import { useRef, useState } from "react";
 import { toast } from "react-toastify";
@@ -16,23 +16,39 @@ function ContactForm() {
     message: "",
   });
 
-  const checkRequired = () => {
-    if (userInput.email && userInput.message && userInput.name) {
-      setError({ ...error, required: false });
+  const handleFieldChange = (field, value) => {
+    const nextInput = { ...userInput, [field]: value };
+    setUserInput(nextInput);
+
+    const { errors } = validateContactInput(nextInput);
+    setError((prev) => ({
+      required: prev.required ? errors.required : false,
+      email: field === "email" ? (prev.email ? errors.email : false) : prev.email,
+    }));
+  };
+
+  const handleRequiredBlur = () => {
+    const { errors } = validateContactInput(userInput);
+    if (!errors.required) {
+      setError((prev) => (prev.required ? { ...prev, required: false } : prev));
     }
+  };
+
+  const handleEmailBlur = () => {
+    const { errors } = validateContactInput(userInput);
+    setError((prev) => ({
+      email: errors.email,
+      required: prev.required ? errors.required : false,
+    }));
   };
 
   const handleSendMail = async (e) => {
     e.preventDefault();
+    if (isLoading) return;
 
-    if (!userInput.email || !userInput.message || !userInput.name) {
-      setError({ ...error, required: true });
-      return;
-    } else if (error.email) {
-      return;
-    } else {
-      setError({ ...error, required: false });
-    }
+    const { sanitized, errors, isValid } = validateContactInput(userInput);
+    setError(errors);
+    if (!isValid) return;
 
     const serviceId = process.env.NEXT_PUBLIC_EMAILJS_SERVICE_ID;
     const templateId = process.env.NEXT_PUBLIC_EMAILJS_TEMPLATE_ID;
@@ -52,15 +68,16 @@ function ContactForm() {
         serviceId,
         templateId,
         {
-          from_name: userInput.name,
-          from_email: userInput.email,
-          message: userInput.message,
+          from_name: sanitized.name,
+          from_email: sanitized.email,
+          message: sanitized.message,
           to_name: "Aditya Malkar",
         },
         publicKey
       );
 
       toast.success("Signal sent successfully!");
+      setError({ email: false, required: false });
       setUserInput({
         name: "",
         email: "",
@@ -86,8 +103,8 @@ function ContactForm() {
         placeholder="Cpt. Jane Doe"
         required
         value={userInput.name}
-        onChange={(e) => setUserInput({ ...userInput, name: e.target.value })}
-        onBlur={checkRequired}
+        onChange={(e) => handleFieldChange("name", e.target.value)}
+        onBlur={handleRequiredBlur}
       />
 
       <label htmlFor="f-email">RETURN COORDINATES</label>
@@ -98,14 +115,11 @@ function ContactForm() {
         placeholder="you@example.com"
         required
         value={userInput.email}
-        onChange={(e) => setUserInput({ ...userInput, email: e.target.value })}
-        onBlur={() => {
-          checkRequired();
-          setError({ ...error, email: !isValidEmail(userInput.email) });
-        }}
+        onChange={(e) => handleFieldChange("email", e.target.value)}
+        onBlur={handleEmailBlur}
       />
       {error.email && (
-        <p className="form-note err">// Error: invalid email format</p>
+        <p className="form-note err">{"// Error: invalid email format"}</p>
       )}
 
       <label htmlFor="f-msg">MESSAGE IN A BOTTLE</label>
@@ -116,12 +130,12 @@ function ContactForm() {
         placeholder="What are we building?"
         required
         value={userInput.message}
-        onChange={(e) => setUserInput({ ...userInput, message: e.target.value })}
-        onBlur={checkRequired}
+        onChange={(e) => handleFieldChange("message", e.target.value)}
+        onBlur={handleRequiredBlur}
       />
 
       {configError && <p className="form-note warn">{configError}</p>}
-      {error.required && <p className="form-note err">// Error: all fields are required</p>}
+      {error.required && <p className="form-note err">{"// Error: all fields are required"}</p>}
 
       <button className="btn btn-primary" type="submit" disabled={isLoading}>
         {isLoading ? "SENDING…" : "LAUNCH THE BOTTLE →"}
