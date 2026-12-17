@@ -1,5 +1,6 @@
 'use client';
 
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
 const NAV_ITEMS = [
@@ -12,10 +13,14 @@ const NAV_ITEMS = [
 ];
 
 function Navbar() {
+  const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeId, setActiveId] = useState("");
 
   useEffect(() => {
+    setMenuOpen(false);
+    setActiveId("");
+
     const sections = document.querySelectorAll("section[id]");
     if (!sections.length) return;
 
@@ -30,23 +35,37 @@ function Navbar() {
 
     sections.forEach((s) => observer.observe(s));
     return () => observer.disconnect();
-  }, []);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") setMenuOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [menuOpen]);
+
+  const isHome = pathname === "/";
 
   return (
     <header className="voyage-header">
-      <a className="brand" href="#hero"><b>ADITYA</b>&nbsp;MALKAR</a>
+      <a className="brand" href={isHome ? "#hero" : "/"}><b>ADITYA</b>&nbsp;MALKAR</a>
       <button
         className="nav-toggle"
-        aria-label="Open menu"
+        type="button"
+        aria-expanded={menuOpen}
+        aria-controls="voyage-nav"
+        aria-label={menuOpen ? "Close menu" : "Open menu"}
         onClick={() => setMenuOpen((v) => !v)}
       >
         MENU
       </button>
-      <nav className={`main${menuOpen ? " openv" : ""}`}>
+      <nav id="voyage-nav" className={`main${menuOpen ? " openv" : ""}`}>
         {NAV_ITEMS.map((item) => (
           <a
             key={item.href}
-            href={item.href}
+            href={isHome ? item.href : `/${item.href}`}
             className={activeId === item.href.slice(1) ? "active" : undefined}
             onClick={() => setMenuOpen(false)}
           >

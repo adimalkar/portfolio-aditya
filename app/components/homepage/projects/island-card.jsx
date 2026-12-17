@@ -50,7 +50,12 @@ function IslandCard({ project, index }) {
   const [revealed, setRevealed] = useState(false);
   const ref = useRef(null);
   const no = `ISLE ${String(index + 1).padStart(2, "0")}`;
-  const toggle = () => setOpen((v) => !v);
+  const toggle = () => {
+    if (!revealed && ref.current?.classList.contains("in")) {
+      setRevealed(true);
+    }
+    setOpen((v) => !v);
+  };
 
   useEffect(() => {
     const el = ref.current;
@@ -66,7 +71,7 @@ function IslandCard({ project, index }) {
           io.disconnect();
         }
       },
-      { threshold: 0.15 }
+      { threshold: 0.12 }
     );
     io.observe(el);
     return () => io.disconnect();
@@ -81,6 +86,10 @@ function IslandCard({ project, index }) {
       aria-expanded={open}
       onClick={toggle}
       onKeyDown={(e) => {
+        // Let nested links/controls handle Enter/Space natively without toggling or cancelling navigation.
+        if (e.target !== e.currentTarget && e.target?.closest?.("a, button, input, select, textarea")) {
+          return;
+        }
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
           toggle();
