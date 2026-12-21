@@ -272,9 +272,9 @@ h1.hero-title .role{display:block;font-family:var(--font-body);font-weight:500;f
 }
 .island-card .stat b{color:#9c2f1e;font-weight:500}
 .island-card .ic-more{
-  max-height:0;overflow:hidden;transition:max-height .5s var(--ease-out),margin .5s;
+  max-height:0;overflow:hidden;visibility:hidden;transition:max-height .5s var(--ease-out),margin .5s,visibility 0s .5s;
 }
-.island.open .island-card .ic-more{max-height:720px;margin-top:14px}
+.island.open .island-card .ic-more{max-height:720px;margin-top:14px;visibility:visible;transition:max-height .5s var(--ease-out),margin .5s,visibility 0s}
 .island-card .ic-more .tools{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
 .island-card .ic-more .tool{font-family:var(--font-mono);font-size:11px;border:1px dashed rgba(42,33,24,.35);border-radius:999px;padding:4px 10px;color:var(--ink-soft)}
 .island-card .ic-links{display:flex;flex-wrap:wrap;gap:14px;margin-top:14px}
