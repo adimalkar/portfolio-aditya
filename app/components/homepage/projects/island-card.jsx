@@ -61,8 +61,8 @@ function IslandCard({ project, index }) {
     const el = ref.current;
     if (!el) return;
     if (el.classList.contains("in")) {
-      setRevealed(true);
-      return;
+      const rafId = requestAnimationFrame(() => setRevealed(true));
+      return () => cancelAnimationFrame(rafId);
     }
     const io = new IntersectionObserver(
       ([entry]) => {
@@ -107,7 +107,7 @@ function IslandCard({ project, index }) {
             <span className="stat" key={i}>{k} <b>{v}</b></span>
           ))}
         </div>
-        <div className="ic-more">
+        <div className="ic-more" inert={!open} aria-hidden={!open}>
           <p className="ic-desc">{project.description}</p>
           <div className="tools">
             {project.tools?.map((tool, i) => (
