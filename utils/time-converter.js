@@ -1,28 +1,53 @@
-export function timeConverter(isoTime) {
-  const currentTime = new Date().getTime();
-  const pastTime = new Date(isoTime).getTime();
-  const timeDifference = currentTime - pastTime;
+const RELATIVE_TIME_FORMATTER = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
 
-  const seconds = Math.floor(timeDifference / 1000);
+function parseTimestamp(value) {
+  if (value instanceof Date) return value.getTime();
+  if (typeof value === 'number') return Number.isFinite(value) ? value : Number.NaN;
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    return trimmed.length === 0 ? Number.NaN : new Date(trimmed).getTime();
+  }
+  return Number.NaN;
+}
+
+/**
+ * Formats a timestamp relative to `now` using `Intl.RelativeTimeFormat`.
+ * Returns an empty string when `isoTime` or `now` is missing or invalid.
+ *
+ * @param {string | number | Date} isoTime
+ * @param {string | number | Date} [now]
+ * @returns {string}
+ */
+export function timeConverter(isoTime, now = Date.now()) {
+  const currentTime = parseTimestamp(now);
+  const targetTime = parseTimestamp(isoTime);
+  if (!Number.isFinite(currentTime) || !Number.isFinite(targetTime)) {
+    return '';
+  }
+
+  const timeDifference = targetTime - currentTime;
+  const sign = timeDifference < 0 ? -1 : 1;
+  const seconds = Math.floor(Math.abs(timeDifference) / 1000);
   const minutes = Math.floor(seconds / 60);
   const hours = Math.floor(minutes / 60);
   const days = Math.floor(hours / 24);
   const months = Math.floor(days / 30);
   const years = Math.floor(days / 365);
 
-  const rtf = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
-
-  if (seconds < 60) {
-    return rtf.format(-seconds, 'second');
+  if (seconds === 0) {
+    return RELATIVE_TIME_FORMATTER.format(0, 'second');
+  } else if (seconds < 60) {
+    return RELATIVE_TIME_FORMATTER.format(sign * seconds, 'second');
   } else if (minutes < 60) {
-    return rtf.format(-minutes, 'minute');
+    return RELATIVE_TIME_FORMATTER.format(sign * minutes, 'minute');
   } else if (hours < 24) {
-    return rtf.format(-hours, 'hour');
+    return RELATIVE_TIME_FORMATTER.format(sign * hours, 'hour');
   } else if (days < 30) {
-    return rtf.format(-days, 'day');
-  } else if (months < 12) {
-    return rtf.format(-months, 'month');
+    return RELATIVE_TIME_FORMATTER.format(sign * days, 'day');
+  } else if (days < 365) {
+    // Cap at 11 months for days 330..364 so 360-364 days never renders as "this year".
+    return RELATIVE_TIME_FORMATTER.format(sign * Math.min(11, months), 'month');
   } else {
-    return rtf.format(-years, 'year');
+    return RELATIVE_TIME_FORMATTER.format(sign * years, 'year');
   }
 }
