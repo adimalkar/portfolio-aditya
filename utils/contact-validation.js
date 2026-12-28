@@ -37,3 +37,49 @@ export function validateContactInput(input) {
     isValid: !required && !email,
   };
 }
+
+const DEFAULT_ERROR_MAX_LENGTH = 80;
+
+function safeToString(value) {
+  if (typeof value === "string") return value;
+  if (value == null) return "";
+  if (typeof value === "symbol") return value.description || "";
+  if (typeof value === "object") {
+    const toStr = value.toString;
+    if (typeof toStr !== "function" || toStr === Object.prototype.toString) {
+      return "";
+    }
+  }
+  try {
+    return String(value);
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * Formats an EmailJS/network rejection into a safe, single-line error message.
+ * Avoids throwing on non-string `text`/`message` properties or null-prototype objects
+ * and omits generic `[object Object]` output when no readable message exists.
+ *
+ * @param {unknown} err
+ * @param {number} [maxLength=80]
+ * @returns {string}
+ */
+export function formatSendError(err, maxLength = DEFAULT_ERROR_MAX_LENGTH) {
+  let raw = "";
+  if (err && typeof err === "object") {
+    const text = safeToString(err.text).trim();
+    const message = safeToString(err.message).trim();
+    raw = text || message || safeToString(err);
+  } else {
+    raw = safeToString(err);
+  }
+
+  const normalized = raw.replace(/\s+/g, " ").trim();
+  const limit = Number.isFinite(maxLength)
+    ? Math.max(0, Math.floor(maxLength))
+    : DEFAULT_ERROR_MAX_LENGTH;
+
+  return normalized.slice(0, limit);
+}

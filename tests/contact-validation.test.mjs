@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { isValidEmail } from "../utils/check-email.js";
-import { normalizeContactInput, validateContactInput } from "../utils/contact-validation.js";
+import { MAX_EMAIL_LENGTH, isValidEmail } from "../utils/check-email.js";
+import {
+  formatSendError,
+  normalizeContactInput,
+  validateContactInput,
+} from "../utils/contact-validation.js";
 
 describe("isValidEmail", () => {
   it("accepts standard and complex valid email addresses", () => {
@@ -67,6 +71,60 @@ describe("isValidEmail", () => {
     assert.equal(isValidEmail(longLocal), false);
     assert.equal(isValidEmail(longDomain), false);
     assert.equal(isValidEmail(longTotal), false);
+
+    assert.equal(MAX_EMAIL_LENGTH, 254);
+    const validOver100 = `${"a".repeat(50)}@${"b".repeat(50)}.${"c".repeat(15)}.com`;
+    assert.ok(validOver100.length > 100 && validOver100.length <= MAX_EMAIL_LENGTH);
+    assert.equal(isValidEmail(validOver100), true);
+
+    const exactMax = `${"a".repeat(64)}@${"b".repeat(61)}.${"c".repeat(61)}.${"d".repeat(61)}.com`;
+    assert.equal(exactMax.length, MAX_EMAIL_LENGTH);
+    assert.equal(isValidEmail(exactMax), true);
+
+    const overMax = `${"a".repeat(64)}@${"b".repeat(62)}.${"c".repeat(61)}.${"d".repeat(61)}.com`;
+    assert.equal(overMax.length, MAX_EMAIL_LENGTH + 1);
+    assert.equal(isValidEmail(overMax), false);
+  });
+});
+
+describe("formatSendError", () => {
+  it("normalizes whitespace and truncates string and Error messages", () => {
+    assert.equal(formatSendError("  Service\n  unavailable  "), "Service unavailable");
+    assert.equal(formatSendError(new Error("Request timed out")), "Request timed out");
+    assert.equal(formatSendError("x".repeat(120)).length, 80);
+    assert.equal(formatSendError("abcdefghij", 5), "abcde");
+  });
+
+  it("extracts EmailJS text, falls back to message, and handles non-string values safely", () => {
+    assert.equal(formatSendError({ status: 400, text: "The public key is invalid" }), "The public key is invalid");
+    assert.equal(formatSendError({ text: "   ", message: "Network down" }), "Network down");
+    assert.equal(formatSendError({ status: 500, text: 500 }), "500");
+    assert.equal(formatSendError({ message: 403 }), "403");
+    assert.equal(formatSendError(502), "502");
+    assert.equal(formatSendError(Symbol("boom")), "boom");
+  });
+
+  it("returns empty string for nullish values, plain objects without messages, and throwing toString", () => {
+    assert.equal(formatSendError(null), "");
+    assert.equal(formatSendError(undefined), "");
+    assert.equal(formatSendError({}), "");
+    assert.equal(formatSendError({ status: 500 }), "");
+    assert.equal(formatSendError({ text: { nested: true } }), "");
+    assert.equal(formatSendError(Object.create(null)), "");
+    assert.equal(
+      formatSendError({
+        toString() {
+          throw new Error("cannot stringify");
+        },
+      }),
+      ""
+    );
+  });
+
+  it("handles zero, negative, and non-finite maxLength values", () => {
+    assert.equal(formatSendError("Error occurred", 0), "");
+    assert.equal(formatSendError("Error occurred", -5), "");
+    assert.equal(formatSendError("a".repeat(100), Number.NaN).length, 80);
   });
 });
 
